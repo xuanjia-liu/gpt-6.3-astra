@@ -75,6 +75,8 @@ body {
 img, video { display: block; max-width: 100%; }
 button, input, select { font: inherit; color: inherit; }
 a { color: inherit; }
+/* Components set display; the hidden attribute must still win. */
+[hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 
 .sprite { display: none; }
