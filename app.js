@@ -26,10 +26,10 @@
     "Games",
     "3D scenes",
     "Motion graphics",
+    "UI animation",
     "Video editing",
     "Physics simulations",
     "Music & audio",
-    "UI animation",
   ];
   const present = new Set(examples.map((item) => item.category));
   const categories = order.filter((name) => present.has(name));
@@ -53,6 +53,7 @@
   let stack = "All";
   let query = "";
   let sort = "featured";
+  let playOnly = false;
   let visible = examples.slice();
   let openIndex = -1;
   let openId = null;
@@ -166,8 +167,8 @@
   }
 
   function matches(item) {
-    if (filter === "Playable" && item.liveKind !== "play") return false;
-    if (filter !== "All" && filter !== "Playable" && item.category !== filter) return false;
+    if (playOnly && item.liveKind !== "play") return false;
+    if (filter !== "All" && item.category !== filter) return false;
     if (stack !== "All" && !(item.stack || []).includes(stack)) return false;
     if (!query) return true;
     const hay = fold([item.title, titleOf(item), item.handle, item.name, item.category, categoryName(item.category), (item.stack || []).join(" "), item.excerpt].join(" "));
@@ -261,9 +262,7 @@
   }
 
   function renderFilters() {
-    const playable = examples.filter((item) => item.liveKind === "play").length;
     const chips = [{ id: "All", label: t("all"), n: examples.length }];
-    if (playable) chips.push({ id: "Playable", label: t("playable"), n: playable });
     for (const name of categories) {
       const n = examples.filter((item) => item.category === name).length;
       chips.push({ id: name, label: categoryName(name), n: n });
@@ -298,6 +297,35 @@
     });
   }
 
+  /* ---------- View menu: sort and the Playable switch, collapsed to a summary ---------- */
+  const viewMenu = $("view-menu");
+  const viewPanel = $("view-panel");
+  const viewSummary = $("view-summary");
+  const playToggle = $("play-toggle");
+  const playableCount = examples.filter((item) => item.liveKind === "play").length;
+  const canHover = window.matchMedia("(hover: hover) and (pointer: fine)");
+  let viewPinned = false;
+  let viewHovered = false;
+  let viewLeaveTimer = 0;
+
+  if (!playableCount) {
+    playToggle.hidden = true;
+    viewPanel.querySelector(".view-sep").hidden = true;
+  }
+
+  function syncViewMenu() {
+    const open = viewPinned || viewHovered;
+    viewMenu.classList.toggle("open", open);
+    viewSummary.setAttribute("aria-expanded", open ? "true" : "false");
+    viewPanel.inert = !open;
+  }
+
+  function closeViewMenu() {
+    viewPinned = false;
+    viewHovered = false;
+    syncViewMenu();
+  }
+
   function renderSort() {
     sortEl.setAttribute("aria-label", t("sortLabel"));
     sortEl.replaceChildren();
@@ -312,11 +340,55 @@
       });
       sortEl.appendChild(button);
     }
+    $("play-label").textContent = t("playable");
+    $("play-count").textContent = playableCount;
+    playToggle.setAttribute("aria-pressed", playOnly ? "true" : "false");
+    const current = sorts.find(function (entry) { return entry.id === sort; });
+    $("view-summary-text").textContent = t(current.key) + (playOnly ? " · " + t("playable") : "");
+    viewSummary.setAttribute("aria-label", t("sortLabel") + ": " + $("view-summary-text").textContent);
   }
+
+  playToggle.addEventListener("click", function () {
+    playOnly = !playOnly;
+    renderSort();
+    renderGrid();
+  });
+  viewSummary.addEventListener("click", function () {
+    // A click on a menu that hover already opened pins it; a second click closes.
+    if (viewPinned) closeViewMenu();
+    else { viewPinned = true; syncViewMenu(); }
+  });
+  viewMenu.addEventListener("mouseenter", function () {
+    if (!canHover.matches) return;
+    clearTimeout(viewLeaveTimer);
+    viewHovered = true;
+    syncViewMenu();
+  });
+  viewMenu.addEventListener("mouseleave", function () {
+    if (!canHover.matches) return;
+    viewLeaveTimer = window.setTimeout(function () {
+      viewHovered = false;
+      syncViewMenu();
+    }, 180);
+  });
+  viewMenu.addEventListener("focusout", function (event) {
+    if (event.relatedTarget && !viewMenu.contains(event.relatedTarget)) closeViewMenu();
+  });
+  document.addEventListener("pointerdown", function (event) {
+    if (viewPinned && !viewMenu.contains(event.target)) closeViewMenu();
+  });
+  viewMenu.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape" || !viewMenu.classList.contains("open")) return;
+    event.stopPropagation();
+    closeViewMenu();
+    viewSummary.focus();
+  });
+  syncViewMenu();
 
   /* ---------- Hero: stats that count up once, on first sight ---------- */
   let statsCounted = false;
   let statsRaf = 0;
+  let statsStart = null;
 
   function renderStats() {
     const creators = new Set(examples.map((item) => item.handle)).size;
@@ -344,9 +416,17 @@
       for (const cell of cells) cell.dd.textContent = cell.format(cell.target);
       return;
     }
-    const io = new IntersectionObserver(function (entries) {
-      if (!entries[0].isIntersecting) return;
-      io.disconnect();
+    // Count up the first time the hover card opens.
+    const wrap = stats.parentElement;
+    if (statsStart) {
+      wrap.removeEventListener("mouseenter", statsStart);
+      wrap.removeEventListener("focusin", statsStart);
+    }
+    const start = statsStart = function () {
+      wrap.removeEventListener("mouseenter", start);
+      wrap.removeEventListener("focusin", start);
+      statsStart = null;
+      if (statsCounted) return;
       statsCounted = true;
       const t0 = performance.now();
       const tick = function (now) {
@@ -356,8 +436,9 @@
         if (p < 1) statsRaf = requestAnimationFrame(tick);
       };
       statsRaf = requestAnimationFrame(tick);
-    });
-    io.observe(stats);
+    };
+    wrap.addEventListener("mouseenter", start);
+    wrap.addEventListener("focusin", start);
   }
 
   /* ---------- Hero: rotating category in the second line ---------- */
@@ -371,16 +452,18 @@
     const rot = el("span", "rotator");
     rot.setAttribute("aria-hidden", "true");
     for (const part of String(t("heroLine")).split(/(\{n\}|\{rot\})/)) {
-      if (part === "{n}") line.append(String(examples.length));
+      if (part === "{n}") line.append(el("span", "hero-count", String(examples.length)));
       else if (part === "{rot}") line.append(rot, el("span", "sr", words.join(", ")));
       else if (part) line.append(part);
     }
     const measure = el("span", "measure");
-    let current = el("span", "", words[0]);
+    let current = el("span", "word", words[0]);
     rot.append(measure, current);
+    // Sub-pixel width plus equal side space; offsetWidth would round down.
     const fit = function (word) {
       measure.textContent = word;
-      rot.style.width = (measure.offsetWidth + parseFloat(getComputedStyle(rot).paddingLeft) * 2) + "px";
+      const side = parseFloat(getComputedStyle(rot).fontSize) * 0.45;
+      rot.style.width = (measure.getBoundingClientRect().width + side * 2) + "px";
     };
     fit(words[0]);
     if (reduceMotion || words.length < 2) return;
@@ -388,19 +471,17 @@
     rotTimer = window.setInterval(function () {
       if (!heroVisible || document.hidden) return;
       index = (index + 1) % words.length;
-      const next = el("span", "pre", words[index]);
+      const next = el("span", "word pre", words[index]);
       rot.appendChild(next);
       fit(words[index]);
       current.classList.add("out");
-      requestAnimationFrame(function () {
-        requestAnimationFrame(function () { next.className = "next"; });
-      });
+      // Flush the start position, then let it slide in. Not tied to
+      // animation frames, which pause in background tabs.
+      void next.offsetWidth;
+      next.className = "word";
       const old = current;
       current = next;
-      window.setTimeout(function () {
-        old.remove();
-        next.className = "";
-      }, 460);
+      window.setTimeout(function () { old.remove(); }, 460);
     }, 2200);
   }
 
@@ -486,14 +567,16 @@
   }
 
   function filtered() {
-    return filter !== "All" || stack !== "All" || query !== "";
+    return filter !== "All" || stack !== "All" || query !== "" || playOnly;
   }
 
   function resetFilters() {
     filter = "All";
     stack = "All";
     query = "";
+    playOnly = false;
     qEl.value = "";
+    renderSort();
     renderFilters();
     renderStacks();
     renderGrid();
@@ -756,6 +839,14 @@
   qEl.addEventListener("input", function () {
     query = fold(qEl.value.trim());
     renderGrid();
+    if (!query) return;
+    const sentinel = $("toolbar-sentinel");
+    const top = sentinel.getBoundingClientRect().top;
+    if (top > window.innerHeight * 0.5) {
+      const root = getComputedStyle(document.documentElement);
+      const navBottom = (parseFloat(root.getPropertyValue("--nav-docked-h")) || 0);
+      window.scrollTo({ top: window.scrollY + top - navBottom, behavior: reduceMotion ? "auto" : "smooth" });
+    }
   });
 
   document.addEventListener("keydown", function (event) {
