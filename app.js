@@ -1037,7 +1037,6 @@
     const meta = i18n.langs.find(function (item) { return item.id === langId; }) || i18n.langs[0];
     document.documentElement.lang = meta.html;
     document.title = t("pageTitle");
-    document.querySelector(".kicker").textContent = t("kicker");
     document.querySelector(".footer-meta").textContent = t("kicker");
     document.querySelector(".deck").textContent = t("deck");
     $("footer-text").textContent = t("footer");

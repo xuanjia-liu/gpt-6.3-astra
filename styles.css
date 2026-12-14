@@ -309,23 +309,12 @@ a { color: inherit; }
   margin: 0 auto;
   padding: calc(var(--nav-top) + var(--nav-h) + 56px) var(--pad) 48px;
 }
-.eyebrow-row { display: flex; align-items: center; gap: 12px; }
-.live-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--blue);
-  box-shadow: 0 0 0 4px var(--blue-soft);
-  animation: pulse 1.6s infinite;
-}
-@keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(0, 102, 255, 0); } }
 h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 0.22em;
-  margin: 20px 0 0;
+  margin: 0;
   font-weight: 900;
   font-size: clamp(52px, 9vw, 120px);
   line-height: 1.02;
@@ -1495,5 +1484,4 @@ dialog.is-dragging .viewer-rail span { opacity: 1; width: 8px; background: rgba(
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
   .card.reveal { opacity: 1; translate: none; }
-  .live-dot { animation: none; }
 }
