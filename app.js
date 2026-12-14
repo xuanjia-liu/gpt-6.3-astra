@@ -314,24 +314,166 @@
     }
   }
 
+  /* ---------- Hero: stats that count up once, on first sight ---------- */
+  let statsCounted = false;
+  let statsRaf = 0;
+
   function renderStats() {
     const creators = new Set(examples.map((item) => item.handle)).size;
     const playable = examples.filter((item) => item.liveKind === "play").length;
     const views = examples.reduce((sum, item) => sum + (Number(item.views) || 0), 0);
+    const whole = function (n) { return String(Math.round(n)); };
     const rows = [
-      [t("statClips"), String(examples.length)],
-      [t("statCreators"), String(creators)],
-      [t("statDemos"), String(playable)],
-      [t("statViews"), compact(views)],
+      [t("statClips"), examples.length, whole],
+      [t("statCreators"), creators, whole],
+      [t("statDemos"), playable, whole],
+      [t("statViews"), views, compact],
     ];
     const stats = $("stats");
     stats.replaceChildren();
+    const cells = [];
     for (const row of rows) {
       const box = el("div", "stat");
-      box.append(el("dt", "", row[0]), el("dd", "", row[1]));
+      const dd = el("dd", "", row[2](statsCounted || reduceMotion ? row[1] : 0));
+      box.append(el("dt", "", row[0]), dd);
       stats.appendChild(box);
+      cells.push({ dd: dd, target: row[1], format: row[2] });
     }
-    $("hero-count").textContent = fill(t("clips"), { n: examples.length });
+    if (statsCounted || reduceMotion || !("IntersectionObserver" in window)) {
+      statsCounted = true;
+      for (const cell of cells) cell.dd.textContent = cell.format(cell.target);
+      return;
+    }
+    const io = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting) return;
+      io.disconnect();
+      statsCounted = true;
+      const t0 = performance.now();
+      const tick = function (now) {
+        const p = Math.min(1, (now - t0) / 1600);
+        const eased = p === 1 ? 1 : 1 - Math.pow(2, -10 * p);
+        for (const cell of cells) cell.dd.textContent = cell.format(cell.target * eased);
+        if (p < 1) statsRaf = requestAnimationFrame(tick);
+      };
+      statsRaf = requestAnimationFrame(tick);
+    });
+    io.observe(stats);
+  }
+
+  /* ---------- Hero: rotating category in the second line ---------- */
+  let rotTimer = 0;
+
+  function renderHeroLine() {
+    clearInterval(rotTimer);
+    const line = $("hero-line");
+    line.replaceChildren();
+    const words = categories.map(categoryName);
+    const rot = el("span", "rotator");
+    rot.setAttribute("aria-hidden", "true");
+    for (const part of String(t("heroLine")).split(/(\{n\}|\{rot\})/)) {
+      if (part === "{n}") line.append(String(examples.length));
+      else if (part === "{rot}") line.append(rot, el("span", "sr", words.join(", ")));
+      else if (part) line.append(part);
+    }
+    const measure = el("span", "measure");
+    let current = el("span", "", words[0]);
+    rot.append(measure, current);
+    const fit = function (word) {
+      measure.textContent = word;
+      rot.style.width = (measure.offsetWidth + parseFloat(getComputedStyle(rot).paddingLeft) * 2) + "px";
+    };
+    fit(words[0]);
+    if (reduceMotion || words.length < 2) return;
+    let index = 0;
+    rotTimer = window.setInterval(function () {
+      if (!heroVisible || document.hidden) return;
+      index = (index + 1) % words.length;
+      const next = el("span", "pre", words[index]);
+      rot.appendChild(next);
+      fit(words[index]);
+      current.classList.add("out");
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { next.className = "next"; });
+      });
+      const old = current;
+      current = next;
+      window.setTimeout(function () {
+        old.remove();
+        next.className = "";
+      }, 460);
+    }, 2200);
+  }
+
+  /* ---------- Hero: a clip playing inside the title ---------- */
+  const titleClip = $("title-clip");
+  const localClips = examples.filter((item) => (item.preview || "").startsWith("clips/"));
+  let clipIndex = 0;
+  let clipVideo = null;
+  let heroVisible = true;
+
+  function clipItem() {
+    return localClips[clipIndex % localClips.length];
+  }
+
+  function labelTitleClip() {
+    if (!localClips.length) return;
+    const title = titleOf(clipItem());
+    titleClip.setAttribute("aria-label", fill(t("playClip"), { title: title }));
+    titleClip.title = title;
+  }
+
+  function syncTitleClip() {
+    if (!clipVideo) return;
+    if (heroVisible && !dialog.open && !document.hidden) clipVideo.play().catch(function () {});
+    else clipVideo.pause();
+  }
+
+  function setupTitleClip() {
+    if (!localClips.length) {
+      titleClip.hidden = true;
+      return;
+    }
+    const first = clipItem();
+    if (reduceMotion) {
+      const img = el("img");
+      img.alt = "";
+      img.src = first.poster;
+      titleClip.appendChild(img);
+    } else {
+      clipVideo = el("video");
+      clipVideo.muted = true;
+      clipVideo.defaultMuted = true;
+      clipVideo.loop = true;
+      clipVideo.playsInline = true;
+      clipVideo.setAttribute("playsinline", "");
+      clipVideo.setAttribute("aria-hidden", "true");
+      clipVideo.poster = first.poster;
+      clipVideo.src = first.preview;
+      titleClip.appendChild(clipVideo);
+      syncTitleClip();
+      window.setInterval(function () {
+        if (!heroVisible || dialog.open || document.hidden) return;
+        clipIndex = (clipIndex + 1) % localClips.length;
+        titleClip.classList.add("swapping");
+        window.setTimeout(function () {
+          const item = clipItem();
+          clipVideo.poster = item.poster;
+          clipVideo.src = item.preview;
+          syncTitleClip();
+          titleClip.classList.remove("swapping");
+          labelTitleClip();
+        }, 500);
+      }, 4000);
+    }
+    titleClip.addEventListener("click", function () { openItem(clipItem().id); });
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        heroVisible = entries[0].isIntersecting;
+        syncTitleClip();
+      }).observe(document.querySelector(".hero"));
+    }
+    document.addEventListener("visibilitychange", syncTitleClip);
+    labelTitleClip();
   }
 
   function pinChip(container) {
@@ -516,6 +658,7 @@
     };
     viewerVideo.src = item.full || item.preview || item.fallback;
     if (!dialog.open) dialog.showModal();
+    syncTitleClip();
     setHash(item.id);
     viewerVideo.play().catch(function () {});
   }
@@ -567,6 +710,8 @@
     $("search-label").textContent = t("searchLabel");
     $("lang").setAttribute("aria-label", t("language"));
     renderStats();
+    renderHeroLine();
+    labelTitleClip();
     renderFilters();
     renderStacks();
     renderSort();
@@ -589,6 +734,7 @@
   $("viewer-prev").addEventListener("click", function () { step(-1); });
   $("viewer-next").addEventListener("click", function () { step(1); });
   dialog.addEventListener("close", function () {
+    window.setTimeout(syncTitleClip, 0);
     const card = openId ? findCard(openId) : null;
     openId = null;
     viewerVideo.pause();
@@ -628,12 +774,19 @@
     if (event.key === "ArrowLeft") step(-1);
   });
 
-  const toolbar = document.querySelector(".toolbar");
+  // The sentinel sits where the filter bar starts and never sticks, so its
+  // position doesn't change when the nav docks: no flicker at the threshold.
+  const nav = document.querySelector(".nav");
+  const sentinel = $("toolbar-sentinel");
   let ticking = false;
   function onScroll() {
     toTop.classList.toggle("show", window.scrollY > 900);
-    const stickTop = parseFloat(getComputedStyle(toolbar).top);
-    toolbar.classList.toggle("stuck", Number.isFinite(stickTop) && toolbar.getBoundingClientRect().top <= stickTop + 1 && window.scrollY > 0);
+    // Dock when the filter bar touches the bottom of the floating pill.
+    // Read the floating size from the tokens, not the element: the docked bar is
+    // shorter, and measuring it would move the threshold and make it flicker.
+    const root = getComputedStyle(document.documentElement);
+    const floatingBottom = (parseFloat(root.getPropertyValue("--nav-top")) || 0) + (parseFloat(root.getPropertyValue("--nav-h")) || 0);
+    nav.classList.toggle("docked", sentinel.getBoundingClientRect().top <= floatingBottom);
     ticking = false;
   }
   window.addEventListener("scroll", function () {
@@ -641,6 +794,8 @@
     ticking = true;
     requestAnimationFrame(onScroll);
   }, { passive: true });
+  window.addEventListener("resize", onScroll, { passive: true });
+  onScroll();
   toTop.addEventListener("click", function () {
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
     document.querySelector(".brand").focus({ preventScroll: true });
@@ -659,6 +814,7 @@
     applyLanguage();
   });
 
+  setupTitleClip();
   applyLanguage();
 
   function openFromHash() {

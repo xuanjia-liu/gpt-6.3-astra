@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- video.twimg.com rejects requests that carry another site's Referer; the X-hosted clips need this. -->
+  <meta name="referrer" content="no-referrer">
   <title>GPT-6.3 Astra — examples from X</title>
   <meta name="description" content="A contact sheet of GPT-6.3 Astra examples people posted on X. Hover a thumbnail to preview the video.">
   <meta name="theme-color" content="#FFFFFF">
@@ -42,16 +44,21 @@
   </header>
 
   <section class="hero" id="top">
-    <span class="watermark" aria-hidden="true">ASTRA</span>
-    <div class="hero-copy">
+    <div class="eyebrow-row">
+      <span class="live-dot" aria-hidden="true"></span>
       <p class="eyebrow kicker">Posted on X · 11–13 December 2026</p>
-      <h1>GPT-6.3 Astra</h1>
-      <p class="hero-en">Examples from X <span class="tilt" id="hero-count"></span></p>
-      <p class="deck">Examples people posted when GPT-6.3 Astra came out. The still is the thumbnail. Rest the pointer on it and the clip plays, muted. Click to watch with sound and open the original post.</p>
     </div>
+    <h1>
+      <span class="h1-word">GPT-6.3</span>
+      <button type="button" class="title-clip" id="title-clip" aria-label="Play this clip"></button>
+      <span class="h1-word">Astra</span>
+    </h1>
+    <p class="hero-line" id="hero-line"></p>
+    <p class="deck">Examples people posted when GPT-6.3 Astra came out. The still is the thumbnail. Rest the pointer on it and the clip plays, muted. Click to watch with sound and open the original post.</p>
     <dl class="stats" id="stats"></dl>
   </section>
 
+  <div class="toolbar-sentinel" id="toolbar-sentinel" aria-hidden="true"></div>
   <div class="toolbar">
     <div class="toolbar-inner">
       <div class="toolbar-row">
