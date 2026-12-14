@@ -155,6 +155,19 @@
     return value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   }
 
+  function platformLogo(source) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", "logo logo-" + source);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", t("src_" + source));
+    const title = document.createElementNS(SVG_NS, "title");
+    title.textContent = t("src_" + source);
+    const use = document.createElementNS(SVG_NS, "use");
+    use.setAttribute("href", "#logo-" + source);
+    svg.append(title, use);
+    return svg;
+  }
+
   function icon(name) {
     const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("class", "icon");
@@ -648,9 +661,12 @@
     const pip = el("span", "pip");
     pip.appendChild(icon("play"));
     frame.append(img, video, bar, pip);
-    if (item.duration) frame.appendChild(el("span", "time", item.duration));
+    // The pill names where the post is (X, YouTube, Xiaohongshu) with its logo, then the length.
+    const pill = el("span", "time");
+    pill.appendChild(platformLogo(sourceOf(item)));
+    if (item.duration) pill.append(item.duration);
+    frame.appendChild(pill);
     if (item.liveKind === "play") frame.appendChild(el("span", "demo", t("badge")));
-    if (sourceOf(item) !== "x") frame.appendChild(el("span", "src is-" + sourceOf(item), t("src_" + sourceOf(item))));
 
     const meta = el("div", "meta");
     meta.appendChild(el("h2", "", titleOf(item)));
