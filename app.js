@@ -43,10 +43,15 @@
     { id: "newest", key: "sortNewest" },
   ];
 
-  // X status ids are snowflakes, so a larger id means a later post.
+  // X status ids are snowflakes that carry the post time; other sources give it in `posted`.
   function postTime(item) {
     const match = /\/status\/(\d+)/.exec(item.post || "");
-    return match ? BigInt(match[1]) : 0n;
+    if (match) return Number((BigInt(match[1]) >> 22n) + 1288834974657n);
+    return Date.parse(item.posted || "") || 0;
+  }
+
+  function sourceOf(item) {
+    return item.source || "x";
   }
 
   let filter = "All";
@@ -624,6 +629,7 @@
     frame.append(img, video, bar, pip);
     if (item.duration) frame.appendChild(el("span", "time", item.duration));
     if (item.liveKind === "play") frame.appendChild(el("span", "demo", t("badge")));
+    if (sourceOf(item) !== "x") frame.appendChild(el("span", "src is-" + sourceOf(item), t("src_" + sourceOf(item))));
 
     const meta = el("div", "meta");
     meta.appendChild(el("h2", "", titleOf(item)));
@@ -669,9 +675,7 @@
       visible.sort(function (a, b) { return (Number(b.views) || 0) - (Number(a.views) || 0); });
     } else if (sort === "newest") {
       visible.sort(function (a, b) {
-        const ta = postTime(a);
-        const tb = postTime(b);
-        return ta === tb ? 0 : (tb > ta ? 1 : -1);
+        return postTime(b) - postTime(a);
       });
     }
     countEl.textContent = visible.length === examples.length
@@ -732,6 +736,27 @@
       live.removeAttribute("href");
     }
 
+    clearEmbed();
+    if (item.embed) {
+      // Sites like YouTube only play inside their own player. The page sends no referrer
+      // (X clips need that), but YouTube's player refuses to start without one.
+      viewerVideo.hidden = true;
+      viewerVideo.removeAttribute("src");
+      const frameEl = viewerVideo.parentElement;
+      frameEl.classList.toggle("is-vertical", !!item.vertical);
+      const iframe = el("iframe", "viewer-embed");
+      iframe.src = item.embed + (item.embed.includes("?") ? "&" : "?") + "autoplay=1&rel=0&playsinline=1";
+      iframe.title = titleOf(item);
+      iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      iframe.allowFullscreen = true;
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
+      frameEl.appendChild(iframe);
+      if (!dialog.open) dialog.showModal();
+      syncTitleClip();
+      setHash(item.id);
+      return;
+    }
+    viewerVideo.hidden = false;
     viewerVideo.poster = item.poster;
     viewerVideo.dataset.fell = "";
     viewerVideo.onerror = function () {
@@ -746,6 +771,12 @@
     syncTitleClip();
     setHash(item.id);
     viewerVideo.play().catch(function () {});
+  }
+
+  function clearEmbed() {
+    const frameEl = viewerVideo.parentElement;
+    frameEl.classList.remove("is-vertical");
+    for (const old of frameEl.querySelectorAll("iframe")) old.remove();
   }
 
   function fillViewer(item) {
@@ -766,7 +797,7 @@
     for (const name of item.stack || []) stat(null, name, "stack");
 
     $("viewer-excerpt").textContent = excerptOf(item);
-    $("viewer-post").firstElementChild.textContent = t("post");
+    $("viewer-post").firstElementChild.textContent = sourceOf(item) === "x" ? t("post") : t("post_" + sourceOf(item));
     $("viewer-live").firstElementChild.textContent = item.liveKind === "source" ? t("source") : t("demo");
     $("viewer-prev").setAttribute("aria-label", t("prev"));
     $("viewer-next").setAttribute("aria-label", t("next"));
@@ -1017,6 +1048,7 @@
     window.setTimeout(syncTitleClip, 0);
     const card = openId ? findCard(openId) : null;
     openId = null;
+    clearEmbed();
     viewerVideo.pause();
     viewerVideo.removeAttribute("src");
     viewerVideo.load();

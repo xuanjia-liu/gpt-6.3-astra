@@ -693,7 +693,7 @@ main {
 .frame img { transition: transform var(--slow) var(--ease); }
 .frame video { opacity: 0; transition: opacity var(--fast) linear; }
 .card.is-playing video { opacity: 1; }
-.time, .demo {
+.time, .demo, .src {
   position: absolute;
   z-index: 2;
   display: inline-flex;
@@ -717,6 +717,14 @@ main {
   font-weight: 500;
 }
 .card.is-loading .time::after { content: " · …"; white-space: pre; }
+.src {
+  left: 8px;
+  bottom: 8px;
+  background: rgba(22, 23, 23, 0.82);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  color: #fff;
+}
 .demo { left: 8px; top: 8px; gap: 6px; background: rgba(255, 255, 255, 0.92); color: var(--ink-strong); }
 .demo::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
 .pip {
@@ -982,6 +990,14 @@ dialog.is-dragging .viewer-rail span { opacity: 1; width: 8px; background: rgba(
 .viewer-frame {
   aspect-ratio: 16 / 9;
   max-height: 68dvh;
+  background: #000;
+}
+.viewer-frame { position: relative; }
+.viewer-embed {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
   background: #000;
 }
 .viewer-frame video {
