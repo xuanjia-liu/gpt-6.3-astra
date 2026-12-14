@@ -518,11 +518,13 @@ h1 {
   align-items: center;
   max-width: 100%;
   height: 30px;
-  padding: 2px;
+  padding: 3px;
   border-radius: var(--r-full);
   background: var(--surface-chip);
   box-shadow: inset 0 0 0 1px rgba(9, 10, 10, 0.12);
 }
+/* Only the sort part collapses; Playable stays visible. */
+.view-sort { display: flex; align-items: center; min-width: 0; }
 /* 0fr -> 1fr animates the panel open sideways without measuring it */
 .view-panel {
   display: grid;
@@ -543,7 +545,7 @@ h1 {
 }
 .view-menu.open .view-panel-inner { opacity: 1; overflow-x: auto; scrollbar-width: none; }
 .view-panel-inner > :last-child { margin-right: 2px; }
-.view-sep { flex: none; width: 1px; height: 14px; margin: 0 4px; background: rgba(9, 10, 10, 0.14); }
+.view-sep { flex: none; width: 1px; height: 14px; margin: 0 3px; background: rgba(9, 10, 10, 0.14); }
 .sort { display: inline-flex; gap: 2px; }
 .sort button,
 .play-toggle,
@@ -551,8 +553,8 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 11px;
+  height: 24px;
+  padding: 0 10px;
   border: 0;
   border-radius: var(--r-full);
   background: transparent;
@@ -566,7 +568,10 @@ h1 {
 }
 .sort button:hover,
 .play-toggle:hover { background: var(--grey-150); }
-.sort button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 0 0 1px rgba(9, 10, 10, 0.10), 0 1px 3px rgba(0, 0, 0, 0.12); }
+/* Selected and hover states sit 3px inside the track on every side; the
+   edge is an inset ring so nothing reaches the track's border. */
+.sort button[aria-pressed="true"] { background: var(--surface); box-shadow: inset 0 0 0 1px rgba(9, 10, 10, 0.08), 0 1px 2px rgba(9, 10, 10, 0.10); }
+.play-toggle { padding: 0 9px 0 7px; }
 .play-toggle .n { font-family: var(--mono); font-weight: 500; font-size: 11px; color: var(--grey-500); }
 .switch {
   position: relative;
@@ -597,7 +602,7 @@ h1 {
   flex: none;
   padding: 0 8px 0 10px;
   background: var(--surface);
-  box-shadow: 0 0 0 1px rgba(9, 10, 10, 0.10), 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(9, 10, 10, 0.08), 0 1px 2px rgba(9, 10, 10, 0.10);
 }
 .view-summary .icon { width: 14px; height: 14px; }
 .view-summary .chevron { transition: transform var(--base) var(--ease-emph); }

@@ -299,6 +299,7 @@
 
   /* ---------- View menu: sort and the Playable switch, collapsed to a summary ---------- */
   const viewMenu = $("view-menu");
+  const viewSort = $("view-sort");
   const viewPanel = $("view-panel");
   const viewSummary = $("view-summary");
   const playToggle = $("play-toggle");
@@ -310,7 +311,7 @@
 
   if (!playableCount) {
     playToggle.hidden = true;
-    viewPanel.querySelector(".view-sep").hidden = true;
+    viewMenu.querySelector(".view-sep").hidden = true;
   }
 
   function syncViewMenu() {
@@ -344,7 +345,7 @@
     $("play-count").textContent = playableCount;
     playToggle.setAttribute("aria-pressed", playOnly ? "true" : "false");
     const current = sorts.find(function (entry) { return entry.id === sort; });
-    $("view-summary-text").textContent = t(current.key) + (playOnly ? " · " + t("playable") : "");
+    $("view-summary-text").textContent = t(current.key);
     viewSummary.setAttribute("aria-label", t("sortLabel") + ": " + $("view-summary-text").textContent);
   }
 
@@ -358,26 +359,27 @@
     if (viewPinned) closeViewMenu();
     else { viewPinned = true; syncViewMenu(); }
   });
-  viewMenu.addEventListener("mouseenter", function () {
+  // Hover opens only the sort part, so Playable never shifts under the pointer.
+  viewSort.addEventListener("mouseenter", function () {
     if (!canHover.matches) return;
     clearTimeout(viewLeaveTimer);
     viewHovered = true;
     syncViewMenu();
   });
-  viewMenu.addEventListener("mouseleave", function () {
+  viewSort.addEventListener("mouseleave", function () {
     if (!canHover.matches) return;
     viewLeaveTimer = window.setTimeout(function () {
       viewHovered = false;
       syncViewMenu();
     }, 180);
   });
-  viewMenu.addEventListener("focusout", function (event) {
-    if (event.relatedTarget && !viewMenu.contains(event.relatedTarget)) closeViewMenu();
+  viewSort.addEventListener("focusout", function (event) {
+    if (event.relatedTarget && !viewSort.contains(event.relatedTarget)) closeViewMenu();
   });
   document.addEventListener("pointerdown", function (event) {
-    if (viewPinned && !viewMenu.contains(event.target)) closeViewMenu();
+    if (viewPinned && !viewSort.contains(event.target)) closeViewMenu();
   });
-  viewMenu.addEventListener("keydown", function (event) {
+  viewSort.addEventListener("keydown", function (event) {
     if (event.key !== "Escape" || !viewMenu.classList.contains("open")) return;
     event.stopPropagation();
     closeViewMenu();

@@ -76,20 +76,22 @@
       <div class="toolbar-row">
         <div class="filters stacks" id="stacks" role="group" aria-label="Stack"></div>
         <div class="view-menu" id="view-menu">
-          <button type="button" class="view-summary" id="view-summary" aria-expanded="false" aria-controls="view-panel">
-            <svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>
-            <span id="view-summary-text"></span>
-            <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+          <button type="button" class="play-toggle" id="play-toggle" aria-pressed="false">
+            <span class="switch" aria-hidden="true"></span>
+            <span id="play-label">Playable</span>
+            <span class="n" id="play-count"></span>
           </button>
-          <div class="view-panel" id="view-panel" inert>
-            <div class="view-panel-inner">
-              <button type="button" class="play-toggle" id="play-toggle" aria-pressed="false">
-                <span class="switch" aria-hidden="true"></span>
-                <span id="play-label">Playable</span>
-                <span class="n" id="play-count"></span>
-              </button>
-              <span class="view-sep" aria-hidden="true"></span>
-              <div class="sort" id="sort" role="group" aria-label="Sort"></div>
+          <span class="view-sep" aria-hidden="true"></span>
+          <div class="view-sort" id="view-sort">
+            <button type="button" class="view-summary" id="view-summary" aria-expanded="false" aria-controls="view-panel">
+              <svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>
+              <span id="view-summary-text"></span>
+              <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+            <div class="view-panel" id="view-panel" inert>
+              <div class="view-panel-inner">
+                <div class="sort" id="sort" role="group" aria-label="Sort"></div>
+              </div>
             </div>
           </div>
         </div>
