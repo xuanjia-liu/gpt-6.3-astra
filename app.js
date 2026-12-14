@@ -177,7 +177,27 @@
     if (stack !== "All" && !(item.stack || []).includes(stack)) return false;
     if (!query) return true;
     const hay = fold([item.title, titleOf(item), item.handle, item.name, item.category, categoryName(item.category), (item.stack || []).join(" "), item.excerpt].join(" "));
-    return hay.includes(query);
+    return hay.includes(query) || howHay(item).includes(query);
+  }
+
+  // Search also looks inside "How it was made": the steps, prompt, tools, notes and link
+  // labels, in English and in the current language once its notes have loaded. Prompts can
+  // run to thousands of characters, so each example's text is folded once and kept.
+  const howHays = new Map();
+  function howHay(item) {
+    const key = langId + "|" + item.id;
+    if (howHays.has(key)) return howHays.get(key);
+    const how = (window.HOW || {})[item.id] || {};
+    const local = (window.HOW_I18N || {})[langId] || {};
+    const own = local[item.id] || {};
+    const labels = local._l || {};
+    const parts = [how.model, how.via, (how.tools || []).join(" "), (how.steps || []).join(" "), how.human, how.note];
+    if (how.prompt) parts.push(how.prompt.t, how.prompt.note);
+    parts.push((own.s || []).join(" "), own.h, own.n, own.pn);
+    for (const link of how.links || []) parts.push(link.l, labels[link.l]);
+    const hay = fold(parts.filter(Boolean).join(" "));
+    howHays.set(key, hay);
+    return hay;
   }
 
   function release(card) {
@@ -741,7 +761,9 @@
       // Sites like YouTube only play inside their own player. The page sends no referrer
       // (X clips need that), but YouTube's player refuses to start without one.
       viewerVideo.hidden = true;
+      viewerVideo.pause();
       viewerVideo.removeAttribute("src");
+      viewerVideo.load();
       const frameEl = viewerVideo.parentElement;
       frameEl.classList.toggle("is-vertical", !!item.vertical);
       const iframe = el("iframe", "viewer-embed");
@@ -820,6 +842,8 @@
     const script = document.createElement("script");
     script.src = "how-i18n/" + id + ".js";
     script.onload = function () {
+      for (const key of howHays.keys()) if (key.startsWith(id + "|")) howHays.delete(key);
+      if (langId === id && query) renderGrid();
       if (langId !== id || !dialog.open || !openId) return;
       const item = examples.find(function (entry) { return entry.id === openId; });
       if (item) renderHow(item);

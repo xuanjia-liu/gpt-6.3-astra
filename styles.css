@@ -977,13 +977,16 @@ dialog.is-scrolling .viewer-rail span { opacity: 1; }
 .viewer-rail span:hover,
 dialog.is-dragging .viewer-rail span { opacity: 1; width: 8px; background: rgba(128, 128, 128, 0.8); }
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+/* The whole card scrolls, so the close button sticks to its top corner. The negative
+   bottom margin cancels its height, so it takes no room above the video. */
 .viewer-close {
-  position: absolute;
-  z-index: 2;
+  position: sticky;
+  z-index: 4;
   top: 12px;
-  right: 12px;
+  margin: 0 12px -44px auto;
   border-color: transparent;
   background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1px rgba(9, 10, 10, 0.08), 0 2px 8px rgba(9, 10, 10, 0.12);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
