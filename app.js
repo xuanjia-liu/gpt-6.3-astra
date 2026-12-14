@@ -774,9 +774,204 @@
     $("viewer-prev").title = t("prev");
     $("viewer-next").title = t("next");
     $("viewer-count").textContent = (openIndex + 1) + " / " + visible.length;
+    renderHow(item);
+  }
+
+  // "How it was made": what the creator said about the prompt, tools and steps.
+  const HOW = window.HOW || {};
+
+  // Steps, notes and the "by hand" line are written in English. Each other language
+  // has its translations in how-i18n/<lang>.js, loaded the first time it is chosen.
+  const howLoads = {};
+  function loadHowLang(id) {
+    if (id === "en" || howLoads[id]) return;
+    howLoads[id] = true;
+    const script = document.createElement("script");
+    script.src = "how-i18n/" + id + ".js";
+    script.onload = function () {
+      if (langId !== id || !dialog.open || !openId) return;
+      const item = examples.find(function (entry) { return entry.id === openId; });
+      if (item) renderHow(item);
+    };
+    script.onerror = function () { howLoads[id] = false; };
+    document.head.appendChild(script);
+  }
+
+  function howText(item, how) {
+    const local = ((window.HOW_I18N || {})[langId] || {})[item.id] || {};
+    return {
+      steps: local.s && local.s.length === (how.steps || []).length ? local.s : how.steps || [],
+      human: local.h || how.human,
+      note: local.n || how.note,
+      promptNote: local.pn || (how.prompt && how.prompt.note)
+    };
+  }
+  const LINK_ICON = { code: "code", demo: "play", article: "doc", thread: "thread", video: "play", other: "link" };
+  const LINK_ORDER = ["code", "demo", "article", "thread", "video", "other"];
+
+  function hostOf(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; }
+  }
+
+  function duration(mins) {
+    const unit = mins >= 2880 ? "day" : mins >= 120 ? "hour" : "minute";
+    const value = unit === "day" ? Math.round(mins / 144) / 10 : unit === "hour" ? Math.round(mins / 6) / 10 : mins;
+    try {
+      return new Intl.NumberFormat(document.documentElement.lang, { style: "unit", unit: unit, unitDisplay: "short" }).format(value);
+    } catch (e) {
+      return value + (unit === "day" ? " d" : unit === "hour" ? " h" : " min");
+    }
+  }
+
+  function renderHow(item) {
+    const root = $("viewer-how");
+    root.replaceChildren();
+    const how = HOW[item.id] || { basis: "none" };
+    const text = howText(item, how);
+
+    const head = el("header", "how-head");
+    const title = el("h3", "", t("howTitle"));
+    title.id = "how-title";
+    head.appendChild(title);
+    const basis = how.basis || "none";
+    if (basis !== "none") head.appendChild(el("span", "how-basis is-" + basis, t(basis === "author" ? "howAuthor" : "howPartial")));
+    root.appendChild(head);
+
+    const facts = [];
+    // Every example is made with Astra, so the model is only worth a row when it names a level or mode.
+    if (how.model && how.model !== "GPT-6.3 Astra") facts.push(["factModel", how.model]);
+    if (how.via) facts.push(["factVia", how.via]);
+    if (how.mins) facts.push(["factTime", duration(how.mins)]);
+    if (how.prompts) facts.push(["factPrompts", how.prompts === 1 ? t("onePrompt") : fill(t("nPrompts"), { n: how.prompts })]);
+    const tools = how.tools || [];
+    const steps = text.steps;
+    const links = (how.links || []).slice().sort(function (a, b) {
+      return LINK_ORDER.indexOf(a.k) - LINK_ORDER.indexOf(b.k);
+    });
+
+    // A demo link that only repeats the "Open the demo" button doesn't count as something to show.
+    const bare = function (url) { return String(url || "").replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "").toLowerCase(); };
+    const newLinks = links.filter(function (link) { return bare(link.u) !== bare(item.live); });
+    // With nothing from the creator, only source code or a demo justifies the section.
+    const useful = basis === "none" ? newLinks.filter(function (link) { return link.k === "code" || link.k === "demo"; }) : newLinks;
+    const empty = !facts.length && !tools.length && !steps.length && !(how.prompt && how.prompt.t) && !text.human && !text.note && !useful.length;
+    // Nothing known about how it was made: leave the section out entirely.
+    root.hidden = empty;
+    if (empty) return;
+
+    const main = el("div", "how-main");
+    const side = el("div", "how-side");
+
+    if (steps.length) {
+      const block = el("div", "how-block");
+      block.appendChild(el("h4", "how-label", t("howSteps")));
+      const ol = el("ol", "how-steps");
+      for (const text of steps) ol.appendChild(el("li", "", text));
+      block.appendChild(ol);
+      main.appendChild(block);
+    }
+
+    if (how.prompt && how.prompt.t) {
+      const block = el("div", "how-block how-prompt");
+      const bar = el("div", "how-prompt-bar");
+      bar.appendChild(el("h4", "how-label", t("howPrompt")));
+      if (how.prompt.part) bar.appendChild(el("span", "how-tag", t("promptPart")));
+      const copy = el("button", "how-copy");
+      copy.type = "button";
+      copy.appendChild(icon("copy"));
+      const copyText = el("span", "", t("copy"));
+      copy.appendChild(copyText);
+      copy.addEventListener("click", function () {
+        const done = function () {
+          copy.replaceChildren(icon("check"), el("span", "", t("copied")));
+          window.setTimeout(function () { copy.replaceChildren(icon("copy"), el("span", "", t("copy"))); }, 1600);
+        };
+        if (navigator.clipboard) navigator.clipboard.writeText(how.prompt.t).then(done, function () {});
+      });
+      bar.appendChild(copy);
+      block.appendChild(bar);
+      const pre = el("pre", "how-prompt-text", how.prompt.t);
+      if (how.prompt.lang) pre.lang = how.prompt.lang;
+      block.appendChild(pre);
+      if (how.prompt.t.length > 420) {
+        pre.classList.add("is-clamped");
+        const more = el("button", "how-more", t("promptMore"));
+        more.type = "button";
+        more.setAttribute("aria-expanded", "false");
+        more.addEventListener("click", function () {
+          const open = pre.classList.toggle("is-clamped") === false;
+          more.textContent = t(open ? "promptLess" : "promptMore");
+          more.setAttribute("aria-expanded", String(open));
+        });
+        block.appendChild(more);
+      }
+      if (text.promptNote) block.appendChild(el("p", "how-note", text.promptNote));
+      main.appendChild(block);
+    }
+
+    if (facts.length || text.human) {
+      const dl = el("dl", "how-facts");
+      for (const fact of facts) {
+        const row = el("div", "how-fact");
+        row.appendChild(el("dt", "", t(fact[0])));
+        row.appendChild(el("dd", "", fact[1]));
+        dl.appendChild(row);
+      }
+      if (text.human) {
+        const row = el("div", "how-fact is-wide");
+        row.appendChild(el("dt", "", t("factHuman")));
+        row.appendChild(el("dd", "", text.human));
+        dl.appendChild(row);
+      }
+      side.appendChild(dl);
+    }
+
+    if (tools.length) {
+      const block = el("div", "how-block");
+      block.appendChild(el("h4", "how-label", t("howTools")));
+      const ul = el("ul", "how-tools");
+      for (const name of tools) ul.appendChild(el("li", "", name));
+      block.appendChild(ul);
+      side.appendChild(block);
+    }
+
+    if (links.length) {
+      const block = el("div", "how-block");
+      block.appendChild(el("h4", "how-label", t("howLinks")));
+      const ul = el("ul", "how-links");
+      for (const link of links) {
+        const li = el("li", "");
+        const a = el("a", "how-link is-" + link.k);
+        a.href = link.u;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        const badge = el("span", "how-link-icon");
+        badge.appendChild(icon(LINK_ICON[link.k] || "link"));
+        a.appendChild(badge);
+        const text = el("span", "how-link-text");
+        text.appendChild(el("span", "how-link-kind", t("link_" + link.k)));
+        const labels = ((window.HOW_I18N || {})[langId] || {})._l || {};
+        text.appendChild(el("span", "how-link-label", labels[link.l] || link.l || hostOf(link.u)));
+        a.appendChild(text);
+        a.appendChild(icon("external"));
+        li.appendChild(a);
+        ul.appendChild(li);
+      }
+      block.appendChild(ul);
+      side.appendChild(block);
+    }
+
+    if (text.note) main.appendChild(el("p", "how-note", text.note));
+    if (!main.childNodes.length) root.classList.add("is-side-only");
+    else root.classList.remove("is-side-only");
+    const body = el("div", "how-body");
+    if (main.childNodes.length) body.appendChild(main);
+    if (side.childNodes.length) body.appendChild(side);
+    root.appendChild(body);
   }
 
   function applyLanguage() {
+    loadHowLang(langId);
     const meta = i18n.langs.find(function (item) { return item.id === langId; }) || i18n.langs[0];
     document.documentElement.lang = meta.html;
     document.title = t("pageTitle");
