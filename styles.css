@@ -946,6 +946,28 @@ dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 dialog[open] { animation: rise var(--base) var(--ease-emph); }
+/* On mouse and trackpad devices viewer-scroll.js swaps the native scrollbar for a thumb inside the rounded edge. */
+dialog.has-rail { scrollbar-width: none; }
+dialog.has-rail::-webkit-scrollbar { display: none; }
+.viewer-rail { position: sticky; top: 0; z-index: 3; height: 0; pointer-events: none; }
+.viewer-rail[hidden] { display: none; }
+.viewer-rail span {
+  position: absolute;
+  top: 0;
+  right: 5px;
+  width: 6px;
+  border-radius: 3px;
+  background: rgba(128, 128, 128, 0.55);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+  opacity: 0;
+  pointer-events: auto;
+  transition: opacity var(--base) var(--ease), width var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+.viewer-rail span::before { content: ""; position: absolute; inset: 0 -5px 0 -6px; }
+dialog:hover .viewer-rail span,
+dialog.is-scrolling .viewer-rail span { opacity: 1; }
+.viewer-rail span:hover,
+dialog.is-dragging .viewer-rail span { opacity: 1; width: 8px; background: rgba(128, 128, 128, 0.8); }
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
 .viewer-close {
   position: absolute;
