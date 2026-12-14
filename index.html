@@ -48,12 +48,27 @@
       <input id="q" type="search" placeholder="Title, @handle or prompt" autocomplete="off">
       <kbd aria-hidden="true">/</kbd>
     </label>
-    <label class="lang">
-      <svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>
-      <span class="sr" id="lang-label">Language</span>
-      <select id="lang"></select>
-      <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-    </label>
+    <div class="lang" id="lang-menu">
+      <button type="button" class="lang-button" id="lang-button" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-panel">
+        <svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>
+        <span class="sr" id="lang-label">Language</span>
+        <span class="lang-current" id="lang-current">English</span>
+        <span class="lang-dot" aria-hidden="true"></span>
+        <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+      </button>
+      <div class="lang-panel" id="lang-panel" role="menu" aria-labelledby="lang-label" inert>
+        <div class="lang-list" id="lang-list" role="group"></div>
+        <div class="lang-foot" role="group">
+          <button type="button" class="lang-first" id="lang-first" role="menuitemcheckbox" aria-checked="false">
+            <span class="switch" aria-hidden="true"></span>
+            <span class="lang-first-text">
+              <span id="lang-first-label">Show English posts first</span>
+              <span class="lang-first-hint" id="lang-first-hint"></span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
   </header>
 
   <section class="hero" id="top">

@@ -154,8 +154,8 @@ a { color: inherit; }
 }
 .nav.docked .brand-pip { width: 28px; height: 28px; }
 .nav.docked .brand-pip .icon { width: 13px; height: 13px; }
-.nav.docked .lang,
-.nav.docked .lang select { height: 36px; }
+.nav.docked .lang-button { height: 36px; }
+.nav.docked .lang-dot { top: 7px; }
 .brand {
   display: inline-flex;
   align-items: center;
@@ -177,31 +177,131 @@ a { color: inherit; }
   transition: width var(--base) var(--ease-emph), height var(--base) var(--ease-emph);
 }
 .brand-pip .icon { width: 16px; height: 16px; fill: currentColor; stroke-width: 1; margin-left: 2px; transition: width var(--base) var(--ease-emph), height var(--base) var(--ease-emph); }
-.lang {
+/* Language menu: a pill button that opens a small card under the nav. */
+.lang { position: relative; flex: none; }
+.lang-button {
   position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   height: 40px;
-  border-radius: var(--r-full);
-  color: var(--ink-strong);
-  transition: background-color var(--fast) var(--ease);
-}
-.lang:hover { background: var(--surface-chip); }
-.lang > .icon { position: absolute; left: 12px; pointer-events: none; }
-.lang > .chevron { left: auto; right: 12px; width: 16px; height: 16px; }
-.lang select {
-  appearance: none;
-  -webkit-appearance: none;
-  height: 40px;
-  padding: 0 36px 0 40px;
+  padding: 0 12px;
   border: 0;
   border-radius: var(--r-full);
   background: transparent;
+  color: var(--ink-strong);
   font-weight: 700;
   font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background-color var(--fast) var(--ease), height var(--base) var(--ease-emph);
 }
-.lang select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.lang-button:hover,
+.lang.open .lang-button { background: var(--surface-chip); }
+.lang-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.lang-button .chevron { width: 16px; height: 16px; margin-left: -2px; transition: transform var(--base) var(--ease-emph); }
+.lang.open .lang-button .chevron { transform: rotate(180deg); }
+/* A blue dot on the globe says "your language first" is on. */
+.lang-dot {
+  position: absolute;
+  top: 9px;
+  left: 26px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: scale(0);
+  transition: transform var(--base) var(--ease-emph);
+}
+.lang.is-first .lang-dot { transform: scale(1); }
+
+.lang-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 264px;
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--hairline), var(--shadow-modal);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top right;
+  transition:
+    opacity var(--fast) var(--ease),
+    transform var(--base) var(--ease-emph),
+    visibility 0s linear var(--base);
+}
+.lang.open .lang-panel {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity var(--fast) var(--ease),
+    transform var(--base) var(--ease-emph),
+    visibility 0s;
+}
+.lang-list { display: grid; gap: 1px; }
+.lang-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-strong);
+  font-weight: 500;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease);
+}
+.lang-option:hover,
+.lang-option:focus-visible { background: var(--surface-chip); outline: none; }
+.lang-option .lang-name { flex: 1; min-width: 0; }
+.lang-option .n { font-family: var(--mono); font-weight: 500; font-size: 11px; color: var(--grey-400); }
+.lang-option .icon { width: 16px; height: 16px; stroke-width: 2; color: var(--blue); visibility: hidden; }
+.lang-option[aria-checked="true"] { font-weight: 700; }
+.lang-option[aria-checked="true"] .icon { visibility: visible; }
+.lang-foot {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline-soft);
+}
+.lang-first {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px 10px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-strong);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease);
+}
+.lang-first:hover,
+.lang-first:focus-visible { background: var(--surface-chip); outline: none; }
+.lang-first .switch { margin-top: 2px; }
+.lang-first[aria-checked="true"] .switch { background: var(--blue); }
+.lang-first[aria-checked="true"] .switch::after { transform: translateX(10px); }
+.lang-first[aria-disabled="true"] { cursor: default; }
+.lang-first[aria-disabled="true"]:hover { background: transparent; }
+.lang-first[aria-disabled="true"] .switch,
+.lang-first[aria-disabled="true"] #lang-first-label { opacity: 0.45; }
+.lang-first-text { display: grid; gap: 3px; min-width: 0; }
+#lang-first-label { font-weight: 700; font-size: 13px; line-height: 1.3; }
+.lang-first-hint { font-size: 12px; line-height: 1.35; color: var(--grey-400); }
 
 /* Hero: a clip plays in a pill inside the title */
 .hero {
@@ -831,7 +931,7 @@ main {
   }
   .card:hover .frame img { transform: scale(1.02); }
   .card:hover .pip { opacity: 1; transform: scale(1); }
-  .lang:hover, .filters button:hover { cursor: pointer; }
+  .filters button:hover { cursor: pointer; }
 }
 .card.is-playing .pip { opacity: 0; }
 .card:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
@@ -1373,9 +1473,10 @@ dialog.is-dragging .viewer-rail span { opacity: 1; width: 8px; background: rgba(
   .search input { height: 38px; padding-right: 12px; }
   .nav { gap: 8px; }
   .brand-name { display: none; }
-  .lang select { width: 52px; padding: 0 0 0 36px; color: transparent; }
-  .lang select option { color: var(--ink); }
-  .lang > .chevron { display: none; }
+  .lang-button { padding: 0 10px; }
+  .lang-current,
+  .lang-button .chevron { display: none; }
+  .lang-dot { left: 24px; }
   .view-menu { align-self: flex-start; }
   dialog {
     width: 100%;

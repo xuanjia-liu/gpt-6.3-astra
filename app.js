@@ -59,6 +59,7 @@
   let query = "";
   let sort = "featured";
   let playOnly = false;
+  let langFirst = localStorage.getItem("astra-lang-first") === "1";
   let visible = examples.slice();
   let openIndex = -1;
   let openId = null;
@@ -698,6 +699,12 @@
         return postTime(b) - postTime(a);
       });
     }
+    // Posts written in the page's language move to the front; each group keeps the sort order.
+    if (langFirst) {
+      const ranked = visible.map(function (item, i) { return [langRank(item), i, item]; });
+      ranked.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+      visible = ranked.map(function (entry) { return entry[2]; });
+    }
     countEl.textContent = visible.length === examples.length
       ? fill(t("clips"), { n: examples.length })
       : fill(t("of"), { n: visible.length, total: examples.length });
@@ -1043,7 +1050,7 @@
     qEl.placeholder = t("search");
     qEl.setAttribute("aria-label", t("searchLabel"));
     $("search-label").textContent = t("searchLabel");
-    $("lang").setAttribute("aria-label", t("language"));
+    renderLangMenu();
     renderStats();
     renderHeroLine();
     labelTitleClip();
@@ -1145,17 +1152,125 @@
     document.querySelector(".brand").focus({ preventScroll: true });
   });
 
-  const langSelect = $("lang");
-  for (const entry of i18n.langs) {
-    const option = el("option", "", entry.label);
-    option.value = entry.id;
-    langSelect.appendChild(option);
+  /* ---------- Language menu: the page language, and its posts first ---------- */
+  // `lang` on each example is the language its post is written in. Simplified and
+  // Traditional Chinese count as one language, with the exact script ranked first.
+  const langMenu = $("lang-menu");
+  const langButton = $("lang-button");
+  const langPanel = $("lang-panel");
+  const langList = $("lang-list");
+  const langFirstEl = $("lang-first");
+  const isChinese = function (id) { return id === "zh-Hans" || id === "zh-Hant"; };
+  function sameLanguage(postLang, id) {
+    return postLang === id || (isChinese(postLang) && isChinese(id));
   }
-  langSelect.value = langId;
-  langSelect.addEventListener("change", function () {
-    langId = langSelect.value;
-    localStorage.setItem("astra-lang", langId);
-    applyLanguage();
+  function langRank(item) {
+    if (item.lang === langId) return 0;
+    return sameLanguage(item.lang, langId) ? 1 : 2;
+  }
+  function langCount(id) {
+    return examples.filter(function (item) { return sameLanguage(item.lang, id); }).length;
+  }
+  function langItems() {
+    return Array.prototype.slice.call(langPanel.querySelectorAll("[role^='menuitem']:not([aria-disabled='true'])"));
+  }
+
+  function renderLangMenu() {
+    const meta = i18n.langs.find(function (item) { return item.id === langId; }) || i18n.langs[0];
+    $("lang-current").textContent = meta.label;
+    langButton.setAttribute("aria-label", t("language") + ": " + meta.label);
+    langList.replaceChildren();
+    for (const entry of i18n.langs) {
+      const item = el("button", "lang-option");
+      item.type = "button";
+      item.setAttribute("role", "menuitemradio");
+      item.setAttribute("aria-checked", entry.id === langId ? "true" : "false");
+      item.lang = entry.html;
+      item.dataset.id = entry.id;
+      item.append(el("span", "lang-name", entry.label));
+      const n = langCount(entry.id);
+      if (n) {
+        const count = el("span", "n", String(n));
+        count.title = fill(t("langFirstHint"), { n: n });
+        item.appendChild(count);
+      }
+      item.appendChild(icon("check"));
+      item.addEventListener("click", function () {
+        closeLangMenu(true);
+        if (entry.id === langId) return;
+        langId = entry.id;
+        localStorage.setItem("astra-lang", langId);
+        applyLanguage();
+      });
+      langList.appendChild(item);
+    }
+    const count = langCount(langId);
+    langMenu.classList.toggle("is-first", langFirst && count > 0);
+    $("lang-first-label").textContent = t("langFirst");
+    $("lang-first-hint").textContent = count ? fill(t("langFirstHint"), { n: count }) : t("langFirstNone");
+    langFirstEl.setAttribute("aria-checked", langFirst && count ? "true" : "false");
+    langFirstEl.setAttribute("aria-disabled", count ? "false" : "true");
+  }
+
+  function openLangMenu(focusLast) {
+    langMenu.classList.add("open");
+    langButton.setAttribute("aria-expanded", "true");
+    langPanel.inert = false;
+    const items = langItems();
+    const current = langList.querySelector("[aria-checked='true']");
+    (focusLast ? items[items.length - 1] : current || items[0]).focus();
+  }
+  function closeLangMenu(refocus) {
+    if (!langMenu.classList.contains("open")) return;
+    langMenu.classList.remove("open");
+    langButton.setAttribute("aria-expanded", "false");
+    langPanel.inert = true;
+    if (refocus) langButton.focus();
+  }
+
+  langButton.addEventListener("click", function () {
+    if (langMenu.classList.contains("open")) closeLangMenu(false);
+    else openLangMenu(false);
+  });
+  langButton.addEventListener("keydown", function (event) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      openLangMenu(event.key === "ArrowUp");
+    }
+  });
+  langPanel.addEventListener("keydown", function (event) {
+    const items = langItems();
+    const at = items.indexOf(document.activeElement);
+    let next = -1;
+    if (event.key === "ArrowDown") next = (at + 1) % items.length;
+    else if (event.key === "ArrowUp") next = (at - 1 + items.length) % items.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = items.length - 1;
+    else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeLangMenu(true);
+      return;
+    } else if (event.key === "Tab") {
+      closeLangMenu(false);
+      return;
+    }
+    if (next < 0) return;
+    event.preventDefault();
+    items[next].focus();
+  });
+  langMenu.addEventListener("focusout", function (event) {
+    if (event.relatedTarget && !langMenu.contains(event.relatedTarget)) closeLangMenu(false);
+  });
+  document.addEventListener("pointerdown", function (event) {
+    if (!langMenu.contains(event.target)) closeLangMenu(false);
+  });
+  langFirstEl.addEventListener("click", function () {
+    if (langFirstEl.getAttribute("aria-disabled") === "true") return;
+    langFirst = !langFirst;
+    localStorage.setItem("astra-lang-first", langFirst ? "1" : "0");
+    renderLangMenu();
+    renderGrid();
   });
 
   setupTitleClip();
