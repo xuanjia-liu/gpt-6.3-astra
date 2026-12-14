@@ -808,7 +808,10 @@ main {
 .card.is-loading .time::after { content: " · …"; white-space: pre; }
 /* The source logo sits at the start of the duration pill. */
 .time { gap: 6px; padding-left: 7px; }
-.time .logo { flex: none; width: 12px; height: 12px; }
+/* Digits sit half a pixel below the middle of their line box; the logo drops to match. */
+.time .logo { flex: none; width: 12px; height: 12px; transform: translateY(0.5px); }
+/* The X mark fills its whole box; the others have air around them. 10px matches their weight. */
+.time .logo-x { width: 10px; height: 10px; margin: 0 1px; }
 .time .logo-youtube { width: 15px; height: 15px; margin: 0 -1px; }
 .time .logo-xiaohongshu { width: 14px; height: 14px; }
 .demo { left: 8px; top: 8px; gap: 6px; background: rgba(255, 255, 255, 0.92); color: var(--ink-strong); }
