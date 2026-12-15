@@ -8,6 +8,8 @@
   const countEl = $("count");
   const emptyEl = $("empty");
   const resetEl = $("reset");
+  const playChipEl = $("play-chip");
+  const toolbarEl = document.querySelector(".toolbar");
   const emptyResetEl = $("empty-reset");
   const qEl = $("q");
   const dialog = $("viewer");
@@ -286,6 +288,11 @@
     }
   }
 
+  // The chip counts follow the Playable switch, so they always say how many cards a chip would show.
+  function countPool() {
+    return playOnly ? examples.filter((item) => item.liveKind === "play") : examples;
+  }
+
   function renderChips(container, chips, current, onPick) {
     container.replaceChildren();
     for (const chip of chips) {
@@ -293,6 +300,7 @@
       button.type = "button";
       button.append(chip.label);
       if (chip.n != null) button.appendChild(el("span", "n", String(chip.n)));
+      if (chip.n === 0) button.classList.add("is-empty");
       button.setAttribute("aria-pressed", chip.id === current ? "true" : "false");
       button.addEventListener("click", function () { onPick(chip.id); });
       container.appendChild(button);
@@ -301,9 +309,10 @@
   }
 
   function renderFilters() {
-    const chips = [{ id: "All", label: t("all"), n: examples.length }];
+    const pool = countPool();
+    const chips = [{ id: "All", label: t("all"), n: pool.length }];
     for (const name of categories) {
-      const n = examples.filter((item) => item.category === name).length;
+      const n = pool.filter((item) => item.category === name).length;
       chips.push({ id: name, label: categoryName(name), n: n });
     }
     filtersEl.setAttribute("aria-label", t("categoriesLabel"));
@@ -326,8 +335,13 @@
       if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
       return counts[b] - counts[a];
     });
+    // The chips stay put when Playable is on; only their counts change.
+    const shown = {};
+    for (const item of countPool()) {
+      for (const name of item.stack || []) shown[name] = (shown[name] || 0) + 1;
+    }
     const chips = [{ id: "All", label: t("stackAll") }];
-    for (const name of names) chips.push({ id: name, label: name, n: counts[name] });
+    for (const name of names) chips.push({ id: name, label: name, n: shown[name] || 0 });
     stacksEl.setAttribute("aria-label", t("stackLabel"));
     renderChips(stacksEl, chips, stack, function (id) {
       stack = id;
@@ -383,16 +397,20 @@
     $("play-label").textContent = t("playable");
     $("play-count").textContent = playableCount;
     playToggle.setAttribute("aria-pressed", playOnly ? "true" : "false");
+    toolbarEl.classList.toggle("is-playable", playOnly);
     const current = sorts.find(function (entry) { return entry.id === sort; });
     $("view-summary-text").textContent = t(current.key);
     viewSummary.setAttribute("aria-label", t("sortLabel") + ": " + $("view-summary-text").textContent);
   }
 
-  playToggle.addEventListener("click", function () {
-    playOnly = !playOnly;
+  function setPlayOnly(on) {
+    playOnly = on;
     renderSort();
+    renderFilters();
+    renderStacks();
     renderGrid();
-  });
+  }
+  playToggle.addEventListener("click", function () { setPlayOnly(!playOnly); });
   viewSummary.addEventListener("click", function () {
     // A click on a menu that hover already opened pins it; a second click closes.
     if (viewPinned) closeViewMenu();
@@ -726,6 +744,7 @@
       : fill(t("of"), { n: visible.length, total: examples.length });
     emptyEl.hidden = visible.length !== 0;
     resetEl.hidden = !filtered() || visible.length === 0;
+    playChipEl.hidden = !playOnly;
     grid.replaceChildren();
     if (activeCard) {
       release(activeCard);
@@ -1059,6 +1078,9 @@
     $("empty-text").textContent = t("empty");
     $("lang-label").textContent = t("language");
     resetEl.textContent = t("reset");
+    $("play-chip-label").textContent = t("playableOnly");
+    playChipEl.setAttribute("aria-label", t("playableRemove"));
+    playChipEl.title = t("playableRemove");
     emptyResetEl.textContent = t("reset");
     toTop.setAttribute("aria-label", t("toTop"));
     toTop.title = t("toTop");
@@ -1109,6 +1131,7 @@
   });
 
   resetEl.addEventListener("click", resetFilters);
+  playChipEl.addEventListener("click", function () { setPlayOnly(false); });
   emptyResetEl.addEventListener("click", resetFilters);
 
   qEl.addEventListener("input", function () {

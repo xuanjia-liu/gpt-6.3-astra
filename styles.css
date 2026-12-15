@@ -722,6 +722,35 @@ main {
   text-transform: uppercase;
   color: var(--grey-400);
 }
+/* Shown while the Playable switch is on, so the filter is never hidden inside the view menu. */
+.play-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 9px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--blue-soft);
+  color: var(--blue-strong);
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease);
+}
+.play-chip[hidden] { display: none; }
+.play-chip:hover { background: var(--blue-soft-hover); }
+.play-chip .icon { width: 12px; height: 12px; fill: currentColor; }
+.play-chip .icon.x { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+/* Playable on: the counts in the chips are playable counts, marked in blue. */
+.toolbar.is-playable .filters button:not([aria-pressed="true"]) .n,
+.toolbar.is-playable .stacks button:not([aria-pressed="true"]) .n,
+.toolbar.is-playable .play-toggle .n { color: var(--blue-strong); }
+.toolbar.is-playable .play-toggle[aria-pressed="true"] .switch { background: var(--blue); }
+.filters button.is-empty:not([aria-pressed="true"]),
+.stacks button.is-empty:not([aria-pressed="true"]) { opacity: 0.45; }
 .ghost {
   height: 32px;
   padding: 0 12px;
